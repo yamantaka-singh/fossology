@@ -72,15 +72,16 @@ class TextFindingsAjaxTest extends \PHPUnit\Framework\TestCase
     M::close();
   }
 
-  private function search($pattern, $isInverse)
+  private function search($pattern, $isInverse, $activated = true,
+    $expectedTotal = 2)
   {
     $_GET = ['sSearch' => $pattern, 'isInverse' => $isInverse,
       'iDisplayStart' => '0', 'iDisplayLength' => '10'];
     list($rows, $displayed, $total) = Reflectory::invokeObjectsMethodnameWith(
       $this->textFindings, 'getTextFindings',
-      [1, 2, 'copyFindings', 'uploadtree_a', '', true]);
+      [1, 2, 'copyFindings', 'uploadtree_a', '', $activated]);
     $this->assertEquals(count($rows), $displayed);
-    $this->assertEquals(2, $total);
+    $this->assertEquals($expectedTotal, $total);
     return array_column($rows, 'textfinding');
   }
 
@@ -92,5 +93,35 @@ class TextFindingsAjaxTest extends \PHPUnit\Framework\TestCase
   public function testInverseSearchReturnsOtherFindings()
   {
     $this->assertEquals(['Copyright Bar Ltd'], $this->search('foo', 'true'));
+  }
+
+  public function testSearchWithoutMatchReturnsNothing()
+  {
+    $this->assertEquals([], $this->search('qux', 'false'));
+  }
+
+  public function testEmptySearchIgnoresInverse()
+  {
+    $this->assertEqualsCanonicalizing(
+      ['Copyright Foo Inc', 'Copyright Bar Ltd'], $this->search('', 'true'));
+  }
+
+  public function testZeroIsUsedAsSearchTerm()
+  {
+    $this->assertEquals([], $this->search('0', 'false'));
+  }
+
+  public function testInverseSearchOnDeactivatedFindings()
+  {
+    $dbManager = $this->testDb->getDbManager();
+    foreach (['Copyright Old Foo', 'Copyright Old Baz'] as $key => $text) {
+      $dbManager->insertTableRow('copyright_decision', [
+        'copyright_decision_pk' => $key + 3, 'user_fk' => 1, 'pfile_fk' => 4,
+        'clearing_decision_type_fk' => 5, 'textfinding' => $text,
+        'hash' => hash('sha256', $text), 'is_enabled' => 'false']);
+    }
+
+    $this->assertEquals(['Copyright Old Baz'],
+      $this->search('foo', 'true', false, 2));
   }
 }

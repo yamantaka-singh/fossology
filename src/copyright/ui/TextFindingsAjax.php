@@ -227,7 +227,7 @@ class TextFindingsAjax
   private function addSearchFilter(&$filterParams)
   {
     $searchPattern = GetParm('sSearch', PARM_STRING);
-    if (empty($searchPattern)) {
+    if ((string) $searchPattern === '') {
       return '';
     }
     $filterParams[] = "%$searchPattern%";
